@@ -293,7 +293,7 @@ function Export-LaptopReportTxt {
         $summaryLines.Add((Format-KeyValue "Procesador" $cpu.Modelo))
         $summaryLines.Add((Format-KeyValue "Memoria RAM" "$($ram.MemoriaTotalGB) GB RAM"))
         $summaryLines.Add((Format-KeyValue "Almacenamiento" $storageStr))
-        $summaryLines.Add((Format-KeyValue "Resoluci${oAcc}n" "$($screen.ResolucionActual) px"))
+        $summaryLines.Add((Format-KeyValue "Resoluci${oAcc}n" $screen.ResolucionActual))
         $summaryLines.Add((Format-KeyValue "Teclado Retroiluminado" $kbd.Retroiluminado))
         $summaryLines.Add((Format-KeyValue "Salud de Bater${iAcc}a" $bat.PorcentajeSalud))
         $summaryLines.Add("================================================================================")
