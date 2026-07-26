@@ -224,23 +224,15 @@ function Export-LaptopReportTxt {
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 7. SEGURIDAD (TPM)
+        # 7. SEGURIDAD (MODULO TPM)
         # ----------------------------------------------------------------------
         $sec = $AuditData.Seguridad
         $lines.Add("7. SEGURIDAD (MODULO TPM)")
         $lines.Add("--------------------------------------------------------------------------------")
         $tpmPresStr = if ($sec.TPMPresente) { "Si" } else { "No" }
-        $tpmHabStr  = if ($sec.Habilitado) { "Si" } else { "No" }
-        $tpmActStr  = if ($sec.Activado) { "Si" } else { "No" }
-        $tpmRdyStr  = if ($sec.ListoParaUso) { "Listo para uso" } else { "No listo / Deshabilitado" }
 
         $lines.Add((Format-KeyValue "Modulo TPM Presente" $tpmPresStr))
         $lines.Add((Format-KeyValue "Version de TPM" $sec.VersionTPM))
-        $lines.Add((Format-KeyValue "Especificacion Exacta" $sec.VersionEspecifica))
-        $lines.Add((Format-KeyValue "Chip Habilitado" $tpmHabStr))
-        $lines.Add((Format-KeyValue "Chip Activado" $tpmActStr))
-        $lines.Add((Format-KeyValue "Estado de Preparacion" $tpmRdyStr))
-        $lines.Add((Format-KeyValue "Version del Fabricante" $sec.VersionFabricante))
         $lines.Add("")
 
         # Pie de Informe
