@@ -1,10 +1,11 @@
-﻿<#
+<#
 .SYNOPSIS
-    MÃ³dulo para recopilar la salud, estado y mÃ©tricas de la baterÃ­a de laptops.
+    Modulo para recopilar la salud, estado y metricas de la bateria de laptops.
 .DESCRIPTION
-    Laptop-Report v1.0 - MÃ³dulo de BaterÃ­a.
-    Obtiene estado de carga, capacidad de diseÃ±o vs actual, porcentaje de salud,
-    nivel de desgaste y presencia de baterÃ­a usando Win32_Battery y CIM root\wmi.
+    Laptop-Report - Modulo de Bateria.
+    Genera un informe temporal con powercfg /batteryreport y realiza parsing del HTML para extraer
+    capacidad de diseno (mWh), capacidad maxima actual (mWh), porcentaje de salud (%), nivel de
+    desgaste (%) y ciclos de carga reales de forma automatizada.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -12,12 +13,12 @@
 function Get-LaptopBatteryInfo {
     <#
     .SYNOPSIS
-        Obtiene informaciÃ³n completa de salud y estado de la baterÃ­a de la laptop.
+        Obtiene informacion completa de salud y estado de la bateria de la laptop.
     .DESCRIPTION
-        Consulta Win32_Battery y las clases WMI root\wmi (BatteryFullChargedCapacity, BatteryStaticData)
-        para calcular la capacidad original mWh, capacidad mÃ¡xima actual mWh, salud % y desgaste %.
+        Genera el informe HTML de powercfg /batteryreport para obtener las capacidades reales y ciclos,
+        con fallback a WMI root\wmi (BatteryFullChargedCapacity, BatteryStaticData).
     .OUTPUTS
-        [PSCustomObject] Objeto con las mÃ©tricas de la baterÃ­a.
+        [PSCustomObject] Objeto con las metricas de la bateria.
     .EXAMPLE
         $Battery = Get-LaptopBatteryInfo
     #>
@@ -28,10 +29,9 @@ function Get-LaptopBatteryInfo {
         $win32Bat = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
 
         if (-not $win32Bat) {
-            # Verificar si existe alguna baterÃ­a registrada en el sistema
             return [PSCustomObject]@{
                 TieneBateria          = $false
-                EstadoConexion        = "Sin BaterÃ­a / PC Escritorio"
+                EstadoConexion        = "Sin Bateria / PC Escritorio"
                 PorcentajeCarga       = "N/A"
                 CapacidadDisenomWh    = "N/A"
                 CapacidadActualmWh    = "N/A"
@@ -39,17 +39,17 @@ function Get-LaptopBatteryInfo {
                 NivelDesgaste         = "N/A"
                 CiclosCarga           = "N/A"
                 EstadoLectura         = "OK"
-                MensajeError          = "No se detectÃ³ baterÃ­a en este sistema."
+                MensajeError          = "No se detecto bateria en este sistema."
             }
         }
 
         $primaryBat = @($win32Bat)[0]
 
-        # Estado de la baterÃ­a (Cargando, Desconectado, Conectado)
+        # Estado de la bateria (Cargando, Desconectado, Conectado)
         $statusMap = @{
             1 = "Descargando"; 2 = "Conectado a CA (Cargando)"; 3 = "Carga Completa (Conectado a CA)";
-            4 = "Carga Baja"; 5 = "Carga CrÃ­tica"; 6 = "Cargando"; 7 = "Cargando y Alta";
-            8 = "Cargando y Baja"; 9 = "Cargando y CrÃ­tica"; 10 = "Indefinido"; 11 = "Parcialmente Cargado"
+            4 = "Carga Baja"; 5 = "Carga Critica"; 6 = "Cargando"; 7 = "Cargando y Alta";
+            8 = "Cargando y Baja"; 9 = "Cargando y Critica"; 10 = "Indefinido"; 11 = "Parcialmente Cargado"
         }
         $batteryStatusStr = if ($primaryBat.BatteryStatus -and $statusMap.ContainsKey([int]$primaryBat.BatteryStatus)) {
             $statusMap[[int]$primaryBat.BatteryStatus]
@@ -57,49 +57,79 @@ function Get-LaptopBatteryInfo {
 
         $chargePct = if ($primaryBat.EstimatedChargeRemaining -ne $null) { "$($primaryBat.EstimatedChargeRemaining)%" } else { "N/A" }
 
-        # Obtener capacidades precisas mWh desde namespace root\wmi
+        # Metricas a recopilar
         $designCapMWh = 0
         $fullCapMWh = 0
         $cycleCount = "N/A"
 
+        # 1. Metodo Primario: Generar powercfg /batteryreport para obtener Design Capacity, Full Charge Capacity y Cycle Count
+        $tempReportPath = Join-Path -Path $env:TEMP -ChildPath "laptop_battery_report.html"
         try {
-            $fullCapObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryFullChargedCapacity" -ErrorAction SilentlyContinue
-            if ($fullCapObj -and $fullCapObj.FullChargedCapacity) {
-                $fullCapMWh = [int]$fullCapObj.FullChargedCapacity
-            }
-
-            $staticDataObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryStaticData" -ErrorAction SilentlyContinue
-            if ($staticDataObj) {
-                $firstStatic = @($staticDataObj)[0]
-                if ($firstStatic.DesignedCapacity) {
-                    $designCapMWh = [int]$firstStatic.DesignedCapacity
+            $proc = Start-Process -FilePath "powercfg.exe" -ArgumentList "/batteryreport", "/output", "`"$tempReportPath`"" -WindowStyle Hidden -Wait -PassThru -ErrorAction SilentlyContinue
+            if (Test-Path -Path $tempReportPath) {
+                $html = Get-Content -Path $tempReportPath -Raw -ErrorAction SilentlyContinue
+                
+                # Extraer DESIGN CAPACITY
+                if ($html -match 'DESIGN CAPACITY[\s\S]*?(\d[\d\s,\.]*)\s*mWh') {
+                    $rawDesign = $Matches[1] -replace '[^\d]', ''
+                    if ($rawDesign) { $designCapMWh = [int64]$rawDesign }
                 }
-            }
 
-            # Consultar ciclos si la clase BatteryCycleCount existe
-            $cycleObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryCycleCount" -ErrorAction SilentlyContinue
-            if ($cycleObj -and $cycleObj.CycleCount) {
-                $cycleCount = [int]$cycleObj.CycleCount
+                # Extraer FULL CHARGE CAPACITY
+                if ($html -match 'FULL CHARGE CAPACITY[\s\S]*?(\d[\d\s,\.]*)\s*mWh') {
+                    $rawFull = $Matches[1] -replace '[^\d]', ''
+                    if ($rawFull) { $fullCapMWh = [int64]$rawFull }
+                }
+
+                # Extraer CYCLE COUNT
+                if ($html -match 'CYCLE COUNT[\s\S]*?(\d+)') {
+                    $cycleCount = [int]$Matches[1]
+                }
+
+                # Limpieza de archivo temporal
+                Remove-Item -Path $tempReportPath -Force -ErrorAction SilentlyContinue
             }
-        } catch {
-            # Fallback en caso de que WMI root\wmi estÃ© restringido
+        } catch {}
+
+        # 2. Metodo Secundario: WMI root\wmi fallback si powercfg no reporto designCapMWh o fullCapMWh
+        if ($designCapMWh -eq 0 -or $fullCapMWh -eq 0) {
+            try {
+                if ($fullCapMWh -eq 0) {
+                    $fullCapObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryFullChargedCapacity" -ErrorAction SilentlyContinue
+                    if ($fullCapObj -and $fullCapObj.FullChargedCapacity) {
+                        $fullCapMWh = [int]$fullCapObj.FullChargedCapacity
+                    }
+                }
+
+                if ($designCapMWh -eq 0) {
+                    $staticDataObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryStaticData" -ErrorAction SilentlyContinue
+                    if ($staticDataObj) {
+                        $firstStatic = @($staticDataObj)[0]
+                        if ($firstStatic.DesignedCapacity) {
+                            $designCapMWh = [int]$firstStatic.DesignedCapacity
+                        }
+                    }
+                }
+
+                if ($cycleCount -eq "N/A") {
+                    $cycleObj = Get-CimInstance -Namespace "root\wmi" -ClassName "BatteryCycleCount" -ErrorAction SilentlyContinue
+                    if ($cycleObj -and $cycleObj.CycleCount) {
+                        $cycleCount = [int]$cycleObj.CycleCount
+                    }
+                }
+            } catch {}
         }
 
-        # Si no se obtuvieron mWh de root\wmi, revisar si Win32_Battery los proporciona
-        if ($designCapMWh -eq 0 -and $primaryBat.DesignCapacity) {
-            $designCapMWh = [int]$primaryBat.DesignCapacity
-        }
-
-        # Calcular Porcentaje de Salud y Nivel de Desgaste
+        # 3. Calcular Porcentaje de Salud y Nivel de Desgaste
         $healthPctStr = "N/A"
         $wearLevelStr = "N/A"
 
         if ($designCapMWh -gt 0 -and $fullCapMWh -gt 0) {
             $healthRatio = ($fullCapMWh / $designCapMWh) * 100
-            if ($healthRatio -gt 100) { $healthRatio = 100 } # Ajustar si reporta valor ligeramente superior
+            if ($healthRatio -gt 100) { $healthRatio = 100.0 }
             
             $healthPct = [math]::Round($healthRatio, 1)
-            $wearLevel = [math]::Round(100 - $healthPct, 1)
+            $wearLevel = [math]::Round(100.0 - $healthPct, 1)
 
             $healthPctStr = "$healthPct %"
             $wearLevelStr = "$wearLevel %"
