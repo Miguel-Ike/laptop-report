@@ -91,7 +91,7 @@ function Export-LaptopReportTxt {
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 2. HARDWARE PRINCIPAL (CPU, RAM, PLACA BASE)
+        # 2. HARDWARE PRINCIPAL (CPU, RAM, PLACA BASE, TECLADO)
         # ----------------------------------------------------------------------
         $hw = $AuditData.Hardware
         $lines.Add("2. HARDWARE PRINCIPAL")
@@ -129,6 +129,15 @@ function Export-LaptopReportTxt {
         $lines.Add((Format-KeyValue "Producto / Modelo" $board.Producto))
         $lines.Add((Format-KeyValue "Numero de Serie" $board.NumeroSerie))
         $lines.Add("")
+
+        # Teclado
+        $kbd = $hw.Teclado
+        if ($kbd) {
+            $lines.Add("TECLADO:")
+            $lines.Add((Format-KeyValue "Idioma / Distribucion" $kbd.IdiomaDistribucion))
+            $lines.Add((Format-KeyValue "Retroiluminado" $kbd.Retroiluminado))
+            $lines.Add("")
+        }
 
         # ----------------------------------------------------------------------
         # 3. UNIDADES DE ALMACENAMIENTO FISICO
