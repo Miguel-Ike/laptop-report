@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Modulo exclusivo para la generacion, formateo y escritura del informe tecnico en archivo TXT.
+    Modulo exclusivo para la generacion, formateo y escritura del informe tecnico (Detallado y Resumen) en archivo TXT.
 .DESCRIPTION
-    Laptop-Report - Generador de Informe TXT.
+    Laptop-Report - Generador de Informes TXT.
     Este archivo es el UNICO componente autorizado en el proyecto para construir la representacion
-    de texto e interactuar con el sistema de archivos para guardar el informe tecnico final.
+    de texto e interactuar con el sistema de archivos para guardar el informe detallado y el resumen ejecutivo.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -12,16 +12,16 @@
 function Export-LaptopReportTxt {
     <#
     .SYNOPSIS
-        Genera y guarda el archivo de informe tecnico en formato TXT.
+        Genera y guarda los archivos de informe tecnico (Detallado y Resumen) en formato TXT.
     .DESCRIPTION
         Recibe el objeto consolidado con los datos de auditoria de todos los modulos,
-        construye las secciones formateadas con lineas divisorias y guarda el resultado en disco.
+        construye el informe detallado y el resumen ejecutivo formateado, y guarda ambos en disco.
     .PARAMETER AuditData
         [PSCustomObject] Objeto maestro con la informacion de todos los subsistemas.
     .PARAMETER OutputPath
-        [string] Ruta personalizada para guardar el archivo .txt. Si se omite, se guarda en Reports\.
+        [string] Ruta personalizada para guardar el archivo detallado .txt. Si se omite, se guarda en Reports\.
     .OUTPUTS
-        [PSCustomObject] Objeto con el resultado del guardado del archivo.
+        [PSCustomObject] Objeto con los resultados de guardado de los informes.
     .EXAMPLE
         Export-LaptopReportTxt -AuditData $AuditData -OutputPath "C:\Reportes\Laptop.txt"
     #>
@@ -35,7 +35,7 @@ function Export-LaptopReportTxt {
     )
 
     try {
-        # 1. Determinar ruta de salida por defecto en la carpeta 'Reports' de la raíz
+        # 1. Determinar rutas de salida por defecto en la carpeta 'Reports' de la raíz
         if ([string]::IsNullOrWhiteSpace($OutputPath)) {
             $rootDir = Split-Path -Path $PSScriptRoot -Parent
             if (-not (Test-Path -Path (Join-Path -Path $rootDir -ChildPath "core"))) {
@@ -49,13 +49,17 @@ function Export-LaptopReportTxt {
             $cleanCompName = ($AuditData.Sistema.NombreEquipo -replace '[\\/:*?"<>|]', '_').Trim()
             $timeStamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
             $fileName = "Report_${cleanCompName}_${timeStamp}.txt"
+            $summaryFileName = "Report_${cleanCompName}_${timeStamp}_Resumen.txt"
             $OutputPath = Join-Path -Path $reportsFolder -ChildPath $fileName
+            $SummaryPath = Join-Path -Path $reportsFolder -ChildPath $summaryFileName
         } else {
-            # Asegurar que el directorio contenedor exista
             $parentDir = Split-Path -Path $OutputPath -Parent
             if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -Path $parentDir)) {
                 $null = New-Item -Path $parentDir -ItemType Directory -Force -ErrorAction Stop
             }
+            $baseNameWithoutExt = [System.IO.Path]::GetFileNameWithoutExtension($OutputPath)
+            $ext = [System.IO.Path]::GetExtension($OutputPath)
+            $SummaryPath = Join-Path -Path $parentDir -ChildPath ("${baseNameWithoutExt}_Resumen${ext}")
         }
 
         # Helper para formatear claves y valores alineados
@@ -92,7 +96,7 @@ function Export-LaptopReportTxt {
         # 1. INFORMACIÓN DEL SISTEMA
         # ----------------------------------------------------------------------
         $sys = $AuditData.Sistema
-        $lines.Add("1. INFORMACI${OAccCaps}${NCaps}N DEL SISTEMA")
+        $lines.Add("1. INFORMACI${OAccCaps}N DEL SISTEMA")
         $lines.Add("--------------------------------------------------------------------------------")
         $lines.Add((Format-KeyValue "Nombre de Equipo" $sys.NombreEquipo))
         $lines.Add((Format-KeyValue "Fabricante" $sys.Fabricante))
@@ -262,31 +266,66 @@ function Export-LaptopReportTxt {
         $lines.Add("               FIN DEL INFORME T${EAccCaps}CNICO DE AUDITOR${IAccCaps}A - LAPTOP-REPORT             ")
         $lines.Add("================================================================================")
 
-        # Escribir a disco en codificación UTF-8 con BOM para compatibilidad limpia en Notepad
+        # Escribir informe detallado a disco en UTF-8 con BOM
         $utf8WithBom = New-Object System.Text.UTF8Encoding($true)
         [System.IO.File]::WriteAllLines($OutputPath, $lines, $utf8WithBom)
-
         $fileInfo = Get-Item -Path $OutputPath
+
+        # ----------------------------------------------------------------------
+        # GENERAR INFORME RESUMEN (RESUMEN EJECUTIVO TXT)
+        # ----------------------------------------------------------------------
+        $summaryLines = [System.Collections.Generic.List[string]]::new()
+
+        # Construir almacenamiento resumido (e.g. 476.94 GB SSD)
+        $storageStr = "N/A"
+        if ($st.DiscosFisicos -and $st.DiscosFisicos.Count -gt 0) {
+            $diskSummaryList = @()
+            foreach ($d in $st.DiscosFisicos) {
+                $diskSummaryList += "$($d.CapacidadGB) GB $($d.TipoMedia)"
+            }
+            $storageStr = $diskSummaryList -join " | "
+        }
+
+        $summaryLines.Add("================================================================================")
+        $summaryLines.Add("                    LAPTOP-REPORT - RESUMEN DE AUDITOR${IAccCaps}A                         ")
+        $summaryLines.Add("================================================================================")
+        $summaryLines.Add((Format-KeyValue "Equipo" "$($sys.Fabricante) $($sys.Modelo) $($screen.TamanoPulgadas)"))
+        $summaryLines.Add((Format-KeyValue "Procesador" $cpu.Modelo))
+        $summaryLines.Add((Format-KeyValue "Memoria RAM" "$($ram.MemoriaTotalGB) GB RAM"))
+        $summaryLines.Add((Format-KeyValue "Almacenamiento" $storageStr))
+        $summaryLines.Add((Format-KeyValue "Resoluci${oAcc}n" "$($screen.ResolucionActual) px"))
+        $summaryLines.Add((Format-KeyValue "Teclado Retroiluminado" $kbd.Retroiluminado))
+        $summaryLines.Add((Format-KeyValue "Salud de Bater${iAcc}a" $bat.PorcentajeSalud))
+        $summaryLines.Add("================================================================================")
+
+        # Escribir informe resumen a disco en UTF-8 con BOM
+        [System.IO.File]::WriteAllLines($SummaryPath, $summaryLines, $utf8WithBom)
+        $summaryFileInfo = Get-Item -Path $SummaryPath
+
         return [PSCustomObject]@{
-            Exito          = $true
-            RutaArchivo    = $OutputPath
-            NombreArchivo  = $fileInfo.Name
-            TamanoBytes    = $fileInfo.Length
-            TotalLineas    = $lines.Count
-            FechaCreacion  = $fileInfo.CreationTime
-            Estado         = "OK"
-            MensajeError   = $null
+            Exito                = $true
+            RutaArchivo          = $OutputPath
+            NombreArchivo        = $fileInfo.Name
+            RutaResumen          = $SummaryPath
+            NombreArchivoResumen = $summaryFileInfo.Name
+            TamanoBytes          = $fileInfo.Length
+            TotalLineas          = $lines.Count
+            FechaCreacion        = $fileInfo.CreationTime
+            Estado               = "OK"
+            MensajeError         = $null
         }
     } catch {
         return [PSCustomObject]@{
-            Exito          = $false
-            RutaArchivo    = $OutputPath
-            NombreArchivo  = "N/A"
-            TamanoBytes    = 0
-            TotalLineas    = 0
-            FechaCreacion  = $null
-            Estado         = "ERROR"
-            MensajeError   = $_.Exception.Message
+            Exito                = $false
+            RutaArchivo          = $OutputPath
+            NombreArchivo        = "N/A"
+            RutaResumen          = "N/A"
+            NombreArchivoResumen = "N/A"
+            TamanoBytes          = 0
+            TotalLineas          = 0
+            FechaCreacion        = $null
+            Estado               = "ERROR"
+            MensajeError         = $_.Exception.Message
         }
     }
 }
