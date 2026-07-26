@@ -2,7 +2,7 @@
 .SYNOPSIS
     Modulo exclusivo para la generacion, formateo y escritura del informe tecnico en archivo TXT.
 .DESCRIPTION
-    Laptop-Report v1.0 - Generador de Informe TXT.
+    Laptop-Report - Generador de Informe TXT.
     Este archivo es el UNICO componente autorizado en el proyecto para construir la representacion
     de texto e interactuar con el sistema de archivos para guardar el informe tecnico final.
 .NOTES
@@ -67,16 +67,16 @@ function Export-LaptopReportTxt {
 
         # Encabezado Principal
         $lines.Add("================================================================================")
-        $lines.Add("                     LAPTOP-REPORT v1.0 - INFORME TECNICO DE AUDITORIA          ")
+        $lines.Add("                     LAPTOP-REPORT - INFORME TECNICO DE AUDITORIA               ")
         $lines.Add("================================================================================")
         $lines.Add("Fecha de Generacion : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
         $lines.Add("Equipo Auditado     : $($AuditData.Sistema.NombreEquipo)")
-        $lines.Add("Herramienta         : Laptop-Report v1.0 (Ejecucion Portatil USB)")
+        $lines.Add("Herramienta         : Laptop-Report (Ejecucion Portatil USB)")
         $lines.Add("================================================================================")
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 1. INFORMACION DEL SISTEMA
+        # 1. INFORMACION DEL SISTEMA (Campos relevantes solicitados)
         # ----------------------------------------------------------------------
         $sys = $AuditData.Sistema
         $lines.Add("1. INFORMACION DEL SISTEMA")
@@ -84,16 +84,10 @@ function Export-LaptopReportTxt {
         $lines.Add((Format-KeyValue "Nombre de Equipo" $sys.NombreEquipo))
         $lines.Add((Format-KeyValue "Fabricante" $sys.Fabricante))
         $lines.Add((Format-KeyValue "Modelo" $sys.Modelo))
-        $lines.Add((Format-KeyValue "Numero de Serie" $sys.NumeroSerie))
-        $lines.Add((Format-KeyValue "UUID del Sistema" $sys.UUID))
         $lines.Add((Format-KeyValue "Tipo de Chasis" $sys.TipoChasis))
-        $lines.Add((Format-KeyValue "Version de BIOS" "$($sys.VersionBIOS) (Fecha: $($sys.FechaBIOS))"))
         $lines.Add((Format-KeyValue "Modo de Arranque" $sys.ModoBIOS))
         $lines.Add((Format-KeyValue "Sistema Operativo" $sys.SistemaOperativo))
         $lines.Add((Format-KeyValue "Arquitectura" $sys.Arquitectura))
-        $lines.Add((Format-KeyValue "Version de SO" $sys.VersionOS))
-        $lines.Add((Format-KeyValue "Fecha de Instalacion" $sys.FechaInstalacion))
-        $lines.Add((Format-KeyValue "Tiempo de Actividad" $sys.TiempoActividad))
         $lines.Add("")
 
         # ----------------------------------------------------------------------
@@ -254,7 +248,7 @@ function Export-LaptopReportTxt {
 
         # Pie de Informe
         $lines.Add("================================================================================")
-        $lines.Add("               FIN DEL INFORME TECNICO DE AUDITORIA - LAPTOP-REPORT v1.0         ")
+        $lines.Add("               FIN DEL INFORME TECNICO DE AUDITORIA - LAPTOP-REPORT             ")
         $lines.Add("================================================================================")
 
         # Escribir a disco en codificación UTF-8 con BOM para compatibilidad limpia en Notepad
