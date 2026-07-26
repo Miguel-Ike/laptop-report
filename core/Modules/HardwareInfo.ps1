@@ -101,6 +101,8 @@ function Get-LaptopMemoryInfo {
         $maxSpeed = 0
         $mainFormFactor = "SODIMM"
 
+        $eAcc = [char]0x00E9 # é
+
         if ($memModules) {
             foreach ($mod in $memModules) {
                 $bytes = if ($mod.Capacity) { [int64]$mod.Capacity } else { 0 }
@@ -115,7 +117,7 @@ function Get-LaptopMemoryInfo {
                 $mainFormFactor = $ff
 
                 $bankLabel = if ($mod.DeviceLocator) { $mod.DeviceLocator.Trim() } else { "Slot" }
-                $mfg = if ($mod.Manufacturer) { $mod.Manufacturer.Trim() } else { "Generico" }
+                $mfg = if ($mod.Manufacturer) { $mod.Manufacturer.Trim() } else { "Gen${eAcc}rico" }
                 $part = if ($mod.PartNumber) { $mod.PartNumber.Trim() } else { "N/A" }
 
                 $moduleList += [PSCustomObject]@{
@@ -192,9 +194,9 @@ function Get-LaptopMotherboardInfo {
 function Get-LaptopKeyboardInfo {
     <#
     .SYNOPSIS
-        Obtiene informacion del teclado: idioma/distribución y presencia de retroiluminación.
+        Obtiene información del teclado: idioma/distribución y presencia de retroiluminación.
     .DESCRIPTION
-        Consulta Win32_Keyboard, registros de distribucion de teclado y WMI/PnP para detectar
+        Consulta Win32_Keyboard, registros de distribución de teclado y WMI/PnP para detectar
         si el teclado es Español o Inglés, la distribución exacta y si es retroiluminado.
     .OUTPUTS
         [PSCustomObject] Objeto con la información del teclado.
@@ -216,18 +218,25 @@ function Get-LaptopKeyboardInfo {
             }
         } catch {}
 
-        # Mapeo de códigos de distribución comunes
+        # Caracteres especiales unicode ASCII Safe
+        $aAcc = [char]0x00E1 # á
+        $eAcc = [char]0x00E9 # é
+        $iAcc = [char]0x00ED # í
+        $oAcc = [char]0x00F3 # ó
+        $nTilde = [char]0x00F1 # ñ
+
+        # Mapeo de códigos de distribución comunes con acentos ortográficos
         $layoutMap = @{
-            "0000040A" = "Espanol (Espana / Tradicional)"
-            "0000080A" = "Espanol (Latinoamerica)"
-            "0001040A" = "Espanol (Variacion)"
-            "00000409" = "Ingles (Estados Unidos)"
-            "00010409" = "Ingles (Internacional)"
-            "00000809" = "Ingles (Reino Unido)"
-            "0000040C" = "Frances"
-            "00000407" = "Aleman"
+            "0000040A" = "Espa${nTilde}ol (Espa${nTilde}a / Tradicional)"
+            "0000080A" = "Espa${nTilde}ol (Latinoam${eAcc}rica)"
+            "0001040A" = "Espa${nTilde}ol (Variaci${oAcc}n)"
+            "00000409" = "Ingl${eAcc}s (Estados Unidos)"
+            "00010409" = "Ingl${eAcc}s (Internacional)"
+            "00000809" = "Ingl${eAcc}s (Reino Unido)"
+            "0000040C" = "Franc${eAcc}s"
+            "00000407" = "Alem${aAcc}n"
             "00000410" = "Italiano"
-            "00000416" = "Portugues (Brasil)"
+            "00000416" = "Portugu${eAcc}s (Brasil)"
         }
 
         if ($layoutMap.ContainsKey($layoutHex)) {
@@ -237,7 +246,7 @@ function Get-LaptopKeyboardInfo {
                 $cult = Get-Culture
                 if ($cult) { $layoutName = $cult.DisplayName }
             } catch {
-                $layoutName = "Generico ($layoutHex)"
+                $layoutName = "Gen${eAcc}rico ($layoutHex)"
             }
         }
 
@@ -248,7 +257,7 @@ function Get-LaptopKeyboardInfo {
             # WMI Lenovo Backlight
             $lenovoBacklight = Get-CimInstance -Namespace "root\wmi" -ClassName "Lenovo_SetKeyboardBacklight" -ErrorAction SilentlyContinue
             if ($lenovoBacklight) {
-                $backlightStatus = "Si"
+                $backlightStatus = "S$iAcc"
             }
         } catch {}
 
@@ -259,7 +268,7 @@ function Get-LaptopKeyboardInfo {
                     $_.Name -match "Backlight|Retroilumin" -or $_.Description -match "Backlight|Retroilumin"
                 }
                 if ($pnpKbd) {
-                    $backlightStatus = "Si"
+                    $backlightStatus = "S$iAcc"
                 }
             } catch {}
         }
