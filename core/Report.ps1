@@ -207,9 +207,6 @@ function Export-LaptopReportTxt {
         if ($wifi.Presente) {
             $lines.Add((Format-KeyValue "Adaptador Wi-Fi" $wifi.NombreAdaptador))
             $lines.Add((Format-KeyValue "Estandar / Protocolo" $wifi.TipoWiFi))
-            $lines.Add((Format-KeyValue "Direccion MAC" $wifi.DireccionMAC))
-            $lines.Add((Format-KeyValue "Estado de Conexion" $wifi.EstadoConexion))
-            $lines.Add((Format-KeyValue "Direccion IP IPv4" $wifi.DireccionIP))
         } else {
             $lines.Add((Format-KeyValue "Estado Wi-Fi" "No detectado / No disponible"))
         }

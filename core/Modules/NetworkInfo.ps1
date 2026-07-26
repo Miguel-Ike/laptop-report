@@ -1,10 +1,10 @@
-﻿<#
+<#
 .SYNOPSIS
-    MÃ³dulo para recopilar informaciÃ³n exclusiva de adaptadores Wi-Fi y Bluetooth.
+    Modulo para recopilar informacion exclusiva de adaptadores Wi-Fi y Bluetooth.
 .DESCRIPTION
-    Laptop-Report v1.0 - MÃ³dulo de Red y Conectividad InalÃ¡mbrica.
-    Obtiene el nombre, protocolo/tipo de Wi-Fi (Wi-Fi 6/5/4), MAC, IP y estado del adaptador Wi-Fi,
-    asÃ­ como la presencia y nombre del dispositivo Bluetooth.
+    Laptop-Report - Modulo de Red y Conectividad Inalambrica.
+    Obtiene el nombre y protocolo/tipo de Wi-Fi (Wi-Fi 6/5/4),
+    asi como la presencia, nombre, estado y fabricante del dispositivo Bluetooth.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -12,11 +12,11 @@
 function Get-LaptopNetworkInfo {
     <#
     .SYNOPSIS
-        Obtiene informaciÃ³n de conectividad inalÃ¡mbrica (Wi-Fi y Bluetooth).
+        Obtiene informacion de conectividad inalambrica (Wi-Fi y Bluetooth).
     .DESCRIPTION
         Filtra adaptadores de red de tipo Wi-Fi / WLAN y dispositivos PnP de la clase Bluetooth.
     .OUTPUTS
-        [PSCustomObject] Objeto con la especificaciÃ³n de Wi-Fi y Bluetooth.
+        [PSCustomObject] Objeto con la especificacion de Wi-Fi y Bluetooth.
     .EXAMPLE
         $NetInfo = Get-LaptopNetworkInfo
     #>
@@ -24,17 +24,14 @@ function Get-LaptopNetworkInfo {
     param()
 
     try {
-        # --- 1. SECCIÃ“N WI-FI ---
+        # --- 1. SECCION WI-FI ---
         $wifiObj = [PSCustomObject]@{
-            Presente         = $false
-            NombreAdaptador  = "No detectado"
-            TipoWiFi         = "N/A"
-            DireccionMAC     = "N/A"
-            EstadoConexion   = "Desconectado"
-            DireccionIP      = "N/A"
+            Presente        = $false
+            NombreAdaptador = "No detectado"
+            TipoWiFi        = "N/A"
         }
 
-        # Consultar adaptadores Wi-Fi vÃ­a Get-NetAdapter
+        # Consultar adaptadores Wi-Fi via Get-NetAdapter
         $netAdapters = $null
         try {
             $netAdapters = Get-NetAdapter -ErrorAction SilentlyContinue
@@ -48,7 +45,6 @@ function Get-LaptopNetworkInfo {
         }
 
         if (-not $wifiAdapter) {
-            # Fallback CIM Win32_NetworkAdapter
             try {
                 $win32Net = Get-CimInstance -ClassName Win32_NetworkAdapter -ErrorAction SilentlyContinue
                 $wifiAdapter = @($win32Net) | Where-Object {
@@ -59,10 +55,8 @@ function Get-LaptopNetworkInfo {
 
         if ($wifiAdapter) {
             $adapterName = if ($wifiAdapter.InterfaceDescription) { $wifiAdapter.InterfaceDescription } else { $wifiAdapter.Name }
-            $mac = if ($wifiAdapter.MacAddress) { $wifiAdapter.MacAddress } else { "N/A" }
-            $status = if ($wifiAdapter.Status) { $wifiAdapter.Status.ToString() } else { "Up" }
 
-            # Determinar EstÃ¡ndar / Protocolo Wi-Fi (Wi-Fi 6, Wi-Fi 5, etc.)
+            # Determinar Estandar / Protocolo Wi-Fi (Wi-Fi 6E, Wi-Fi 6, Wi-Fi 5, etc.)
             $wifiStandard = "Wi-Fi 4 (802.11n) o anterior"
             if ($adapterName -match "Wi-Fi 6E|AX210|AX211|AX1675") {
                 $wifiStandard = "Wi-Fi 6E (802.11ax 6GHz)"
@@ -71,7 +65,6 @@ function Get-LaptopNetworkInfo {
             } elseif ($adapterName -match "Wi-Fi 5|AC|802\.11ac") {
                 $wifiStandard = "Wi-Fi 5 (802.11ac)"
             } else {
-                # Intentar netsh wlan show interfaces
                 try {
                     $wlanOut = netsh wlan show interfaces 2>&1
                     if ($wlanOut -match "802\.11ax") { $wifiStandard = "Wi-Fi 6 (802.11ax)" }
@@ -80,26 +73,14 @@ function Get-LaptopNetworkInfo {
                 } catch {}
             }
 
-            # Obtener direcciÃ³n IP activa si estÃ¡ conectado
-            $ipAddrStr = "Sin IP / Desconectado"
-            try {
-                $ipObjs = Get-NetIPAddress -InterfaceIndex $wifiAdapter.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
-                if ($ipObjs -and $ipObjs.IPAddress) {
-                    $ipAddrStr = ($ipObjs.IPAddress -join ", ")
-                }
-            } catch {}
-
             $wifiObj = [PSCustomObject]@{
-                Presente         = $true
-                NombreAdaptador  = $adapterName.Trim()
-                TipoWiFi         = $wifiStandard
-                DireccionMAC     = $mac
-                EstadoConexion   = $status
-                DireccionIP      = $ipAddrStr
+                Presente        = $true
+                NombreAdaptador = $adapterName.Trim()
+                TipoWiFi        = $wifiStandard
             }
         }
 
-        # --- 2. SECCIÃ“N BLUETOOTH ---
+        # --- 2. SECCION BLUETOOTH ---
         $btObj = [PSCustomObject]@{
             Presente          = $false
             NombreDispositivo = "No detectado"
