@@ -63,23 +63,36 @@ function Export-LaptopReportTxt {
             return "  " + $key.PadRight($padWidth) + ": " + $value
         }
 
+        # Caracteres unicode con acentos ortograficos (ASCII Safe)
+        $aAcc = [char]0x00E1  # á
+        $eAcc = [char]0x00E9  # é
+        $iAcc = [char]0x00ED  # í
+        $oAcc = [char]0x00F3  # ó
+        $uAcc = [char]0x00FA  # ú
+        $nTilde = [char]0x00F1 # ñ
+        $AAccCaps = [char]0x00C1 # Á
+        $EAccCaps = [char]0x00C9 # É
+        $IAccCaps = [char]0x00CD # Í
+        $OAccCaps = [char]0x00D3 # Ó
+        $UAccCaps = [char]0x00DA # Ú
+
         $lines = [System.Collections.Generic.List[string]]::new()
 
         # Encabezado Principal
         $lines.Add("================================================================================")
-        $lines.Add("                     LAPTOP-REPORT - INFORME TECNICO DE AUDITORIA               ")
+        $lines.Add("                     LAPTOP-REPORT - INFORME T${EAccCaps}CNICO DE AUDITOR${IAccCaps}A               ")
         $lines.Add("================================================================================")
-        $lines.Add("Fecha de Generacion : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+        $lines.Add("Fecha de Generaci${oAcc}n : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
         $lines.Add("Equipo Auditado     : $($AuditData.Sistema.NombreEquipo)")
-        $lines.Add("Herramienta         : Laptop-Report (Ejecucion Portatil USB)")
+        $lines.Add("Herramienta         : Laptop-Report (Ejecuci${oAcc}n Port${aAcc}til USB)")
         $lines.Add("================================================================================")
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 1. INFORMACION DEL SISTEMA
+        # 1. INFORMACIÓN DEL SISTEMA
         # ----------------------------------------------------------------------
         $sys = $AuditData.Sistema
-        $lines.Add("1. INFORMACION DEL SISTEMA")
+        $lines.Add("1. INFORMACI${OAccCaps}${NCaps}N DEL SISTEMA")
         $lines.Add("--------------------------------------------------------------------------------")
         $lines.Add((Format-KeyValue "Nombre de Equipo" $sys.NombreEquipo))
         $lines.Add((Format-KeyValue "Fabricante" $sys.Fabricante))
@@ -101,10 +114,10 @@ function Export-LaptopReportTxt {
         $cpu = $hw.Procesador
         $lines.Add("PROCESADOR (CPU):")
         $lines.Add((Format-KeyValue "Modelo" $cpu.Modelo))
-        $lines.Add((Format-KeyValue "Nucleos Fisicos" "$($cpu.NucleosFisicos)"))
-        $lines.Add((Format-KeyValue "Hilos Logicos" "$($cpu.HilosLogicos)"))
+        $lines.Add((Format-KeyValue "N${uAcc}cleos F${iAcc}sicos" "$($cpu.NucleosFisicos)"))
+        $lines.Add((Format-KeyValue "Hilos L${oAcc}gicos" "$($cpu.HilosLogicos)"))
         $lines.Add((Format-KeyValue "Frecuencia Base" $cpu.FrecuenciaBase))
-        $lines.Add((Format-KeyValue "Frecuencia Maxima" $cpu.FrecuenciaMaxima))
+        $lines.Add((Format-KeyValue "Frecuencia M${aAcc}xima" $cpu.FrecuenciaMaxima))
         $lines.Add("")
 
         # RAM
@@ -112,10 +125,10 @@ function Export-LaptopReportTxt {
         $lines.Add("MEMORIA RAM:")
         $lines.Add((Format-KeyValue "Memoria Total" "$($ram.MemoriaTotalGB) GB"))
         $lines.Add((Format-KeyValue "Slots Utilizados" "$($ram.SlotsOcupados) de $($ram.SlotsTotales)"))
-        $lines.Add((Format-KeyValue "Velocidad Maxima" $ram.VelocidadMHz))
+        $lines.Add((Format-KeyValue "Velocidad M${aAcc}xima" $ram.VelocidadMHz))
         $lines.Add((Format-KeyValue "Formato" $ram.FormFactor))
         if ($ram.Modulos -and $ram.Modulos.Count -gt 0) {
-            $lines.Add("  Modulos Instalados:")
+            $lines.Add("  M${oAcc}dulos Instalados:")
             foreach ($mod in $ram.Modulos) {
                 $lines.Add("    - [$($mod.Ubicacion)] $($mod.CapacidadGB) GB | Fab: $($mod.Fabricante) | Parte: $($mod.NumeroParte) | Vel: $($mod.Velocidad)")
             }
@@ -127,23 +140,23 @@ function Export-LaptopReportTxt {
         $lines.Add("PLACA BASE:")
         $lines.Add((Format-KeyValue "Fabricante" $board.Fabricante))
         $lines.Add((Format-KeyValue "Producto / Modelo" $board.Producto))
-        $lines.Add((Format-KeyValue "Numero de Serie" $board.NumeroSerie))
+        $lines.Add((Format-KeyValue "N${uAcc}mero de Serie" $board.NumeroSerie))
         $lines.Add("")
 
         # Teclado
         $kbd = $hw.Teclado
         if ($kbd) {
             $lines.Add("TECLADO:")
-            $lines.Add((Format-KeyValue "Idioma / Distribucion" $kbd.IdiomaDistribucion))
+            $lines.Add((Format-KeyValue "Idioma / Distribuci${oAcc}n" $kbd.IdiomaDistribucion))
             $lines.Add((Format-KeyValue "Retroiluminado" $kbd.Retroiluminado))
             $lines.Add("")
         }
 
         # ----------------------------------------------------------------------
-        # 3. UNIDADES DE ALMACENAMIENTO FISICO
+        # 3. UNIDADES DE ALMACENAMIENTO FÍSICO
         # ----------------------------------------------------------------------
         $st = $AuditData.Almacenamiento
-        $lines.Add("3. UNIDADES DE ALMACENAMIENTO FISICO (DISCOS)")
+        $lines.Add("3. UNIDADES DE ALMACENAMIENTO F${IAccCaps}SICO (DISCOS)")
         $lines.Add("--------------------------------------------------------------------------------")
         $lines.Add((Format-KeyValue "Total Discos Detectados" "$($st.TotalDiscos)"))
         $lines.Add("")
@@ -160,62 +173,62 @@ function Export-LaptopReportTxt {
                 $lines.Add("")
             }
         } else {
-            $lines.Add("  No se detectaron unidades de disco fisico.")
+            $lines.Add("  No se detectaron unidades de disco f${iAcc}sico.")
             $lines.Add("")
         }
 
         # ----------------------------------------------------------------------
-        # 4. TARJETA GRAFICA Y PANTALLA PRINCIPAL
+        # 4. TARJETA GRÁFICA Y PANTALLA PRINCIPAL
         # ----------------------------------------------------------------------
         $gfx = $AuditData.Graficos
-        $lines.Add("4. TARJETA GRAFICA Y PANTALLA PRINCIPAL")
+        $lines.Add("4. TARJETA GR${AAccCaps}FICA Y PANTALLA PRINCIPAL")
         $lines.Add("--------------------------------------------------------------------------------")
         
         $gpu = $gfx.TarjetaGrafica
-        $lines.Add("TARJETA GRAFICA:")
+        $lines.Add("TARJETA GR${AAccCaps}FICA:")
         $lines.Add((Format-KeyValue "Modelo" $gpu.Nombre))
         $lines.Add((Format-KeyValue "Memoria VRAM" $gpu.VRAM))
         $lines.Add("")
 
         $screen = $gfx.PantallaPrincipal
         $lines.Add("PANTALLA PRINCIPAL:")
-        $lines.Add((Format-KeyValue "Resolucion Actual" $screen.ResolucionActual))
+        $lines.Add((Format-KeyValue "Resoluci${oAcc}n Actual" $screen.ResolucionActual))
         $lines.Add((Format-KeyValue "Frecuencia" $screen.Frecuencia))
-        $lines.Add((Format-KeyValue "Tamano Fisico" $screen.TamanoPulgadas))
+        $lines.Add((Format-KeyValue "Tama${nTilde}o F${iAcc}sico" $screen.TamanoPulgadas))
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 5. SALUD DE LA BATERIA
+        # 5. SALUD DE LA BATERÍA
         # ----------------------------------------------------------------------
         $bat = $AuditData.Bateria
-        $lines.Add("5. SALUD DE LA BATERIA")
+        $lines.Add("5. SALUD DE LA BATER${IAccCaps}A")
         $lines.Add("--------------------------------------------------------------------------------")
         if ($bat.TieneBateria) {
-            $lines.Add((Format-KeyValue "Estado de Conexion" $bat.EstadoConexion))
+            $lines.Add((Format-KeyValue "Estado de Conexi${oAcc}n" $bat.EstadoConexion))
             $lines.Add((Format-KeyValue "Porcentaje de Carga" $bat.PorcentajeCarga))
-            $lines.Add((Format-KeyValue "Capacidad de Diseno" $bat.CapacidadDisenomWh))
-            $lines.Add((Format-KeyValue "Capacidad Actual (Max)" $bat.CapacidadActualmWh))
+            $lines.Add((Format-KeyValue "Capacidad de Dise${nTilde}o" $bat.CapacidadDisenomWh))
+            $lines.Add((Format-KeyValue "Capacidad Actual (M${aAcc}x)" $bat.CapacidadActualmWh))
             $lines.Add((Format-KeyValue "Porcentaje de Salud" $bat.PorcentajeSalud))
             $lines.Add((Format-KeyValue "Nivel de Desgaste" $bat.NivelDesgaste))
             $lines.Add((Format-KeyValue "Ciclos de Carga" "$($bat.CiclosCarga)"))
         } else {
-            $lines.Add((Format-KeyValue "Estado de Bateria" $bat.EstadoConexion))
+            $lines.Add((Format-KeyValue "Estado de Bater${iAcc}a" $bat.EstadoConexion))
             $lines.Add((Format-KeyValue "Detalle" $bat.MensajeError))
         }
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 6. RED Y CONECTIVIDAD INALAMBRICA (WI-FI Y BLUETOOTH)
+        # 6. RED Y CONECTIVIDAD INALÁMBRICA (WI-FI Y BLUETOOTH)
         # ----------------------------------------------------------------------
         $net = $AuditData.Red
-        $lines.Add("6. RED Y CONECTIVIDAD INALAMBRICA")
+        $lines.Add("6. RED Y CONECTIVIDAD INAL${AAccCaps}MBRICA")
         $lines.Add("--------------------------------------------------------------------------------")
         
         $wifi = $net.WiFi
-        $lines.Add("CONEXION WI-FI:")
+        $lines.Add("CONEXI${OAccCaps}N WI-FI:")
         if ($wifi.Presente) {
             $lines.Add((Format-KeyValue "Adaptador Wi-Fi" $wifi.NombreAdaptador))
-            $lines.Add((Format-KeyValue "Estandar / Protocolo" $wifi.TipoWiFi))
+            $lines.Add((Format-KeyValue "Est${aAcc}ndar / Protocolo" $wifi.TipoWiFi))
         } else {
             $lines.Add((Format-KeyValue "Estado Wi-Fi" "No detectado / No disponible"))
         }
@@ -233,20 +246,20 @@ function Export-LaptopReportTxt {
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 7. SEGURIDAD (MODULO TPM)
+        # 7. SEGURIDAD (MÓDULO TPM)
         # ----------------------------------------------------------------------
         $sec = $AuditData.Seguridad
-        $lines.Add("7. SEGURIDAD (MODULO TPM)")
+        $lines.Add("7. SEGURIDAD (M${OAccCaps}DULO TPM)")
         $lines.Add("--------------------------------------------------------------------------------")
-        $tpmPresStr = if ($sec.TPMPresente) { "Si" } else { "No" }
+        $tpmPresStr = if ($sec.TPMPresente) { "S${iAcc}" } else { "No" }
 
-        $lines.Add((Format-KeyValue "Modulo TPM Presente" $tpmPresStr))
-        $lines.Add((Format-KeyValue "Version de TPM" $sec.VersionTPM))
+        $lines.Add((Format-KeyValue "M${oAcc}dulo TPM Presente" $tpmPresStr))
+        $lines.Add((Format-KeyValue "Versi${oAcc}n de TPM" $sec.VersionTPM))
         $lines.Add("")
 
         # Pie de Informe
         $lines.Add("================================================================================")
-        $lines.Add("               FIN DEL INFORME TECNICO DE AUDITORIA - LAPTOP-REPORT             ")
+        $lines.Add("               FIN DEL INFORME T${EAccCaps}CNICO DE AUDITOR${IAccCaps}A - LAPTOP-REPORT             ")
         $lines.Add("================================================================================")
 
         # Escribir a disco en codificación UTF-8 con BOM para compatibilidad limpia en Notepad
