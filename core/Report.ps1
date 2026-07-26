@@ -166,12 +166,12 @@ function Export-LaptopReportTxt {
         $lines.Add("TARJETA GRAFICA:")
         $lines.Add((Format-KeyValue "Modelo" $gpu.Nombre))
         $lines.Add((Format-KeyValue "Memoria VRAM" $gpu.VRAM))
-        $lines.Add((Format-KeyValue "Version de Driver" "$($gpu.VersionControlador) (Fecha: $($gpu.FechaControlador))"))
         $lines.Add("")
 
         $screen = $gfx.PantallaPrincipal
         $lines.Add("PANTALLA PRINCIPAL:")
         $lines.Add((Format-KeyValue "Resolucion Actual" $screen.ResolucionActual))
+        $lines.Add((Format-KeyValue "Frecuencia" $screen.Frecuencia))
         $lines.Add((Format-KeyValue "Tamano Fisico" $screen.TamanoPulgadas))
         $lines.Add("")
 
