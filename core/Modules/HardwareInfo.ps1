@@ -1,9 +1,9 @@
-﻿<#
+<#
 .SYNOPSIS
-    MÃ³dulo para recopilar informaciÃ³n de hardware principal: Procesador (CPU), Memoria (RAM) y Placa Base.
+    Modulo para recopilar informacion de hardware principal: Procesador (CPU), Memoria (RAM) y Placa Base.
 .DESCRIPTION
-    Laptop-Report v1.0 - MÃ³dulo de Hardware Principal.
-    Obtiene mÃ©tricas detalladas de Win32_Processor, Win32_PhysicalMemory, Win32_PhysicalMemoryArray
+    Laptop-Report - Modulo de Hardware Principal.
+    Obtiene metricas detalladas de Win32_Processor, Win32_PhysicalMemory, Win32_PhysicalMemoryArray
     y Win32_BaseBoard en objetos estructurados.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
@@ -12,12 +12,12 @@
 function Get-LaptopProcessorInfo {
     <#
     .SYNOPSIS
-        Obtiene informaciÃ³n detallada sobre el procesador de la laptop.
+        Obtiene informacion detallada sobre el procesador de la laptop.
     .DESCRIPTION
-        Consulta Win32_Processor para obtener el modelo, fabricante, nÃºcleos fÃ­sicos,
-        hilos lÃ³gicos y velocidad de reloj.
+        Consulta Win32_Processor para obtener el modelo, núcleos físicos,
+        hilos lógicos, frecuencia base y frecuencia máxima.
     .OUTPUTS
-        [PSCustomObject] Objeto con la especificaciÃ³n del procesador.
+        [PSCustomObject] Objeto con la especificación del procesador.
     #>
     [CmdletBinding()]
     param()
@@ -31,24 +31,35 @@ function Get-LaptopProcessorInfo {
         $clockMhz = if ($primaryCpu.MaxClockSpeed) { $primaryCpu.MaxClockSpeed } else { 0 }
         $clockGhz = if ($clockMhz -gt 0) { [math]::Round($clockMhz / 1000, 2) } else { 0 }
 
+        # Consultar Frecuencia Máxima desde registro HKLM o WMI
+        $maxMhz = $clockMhz
+        try {
+            $regProc = Get-ItemProperty -Path "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0" -ErrorAction SilentlyContinue
+            if ($regProc -and $regProc.'~MHz' -gt $maxMhz) {
+                $maxMhz = [int]$regProc.'~MHz'
+            }
+        } catch {}
+
+        $maxGhz = if ($maxMhz -gt 0) { [math]::Round($maxMhz / 1000, 2) } else { 0 }
+
         return [PSCustomObject]@{
-            Modelo         = if ($primaryCpu.Name) { $primaryCpu.Name.Trim() } else { "Desconocido" }
-            Fabricante     = if ($primaryCpu.Manufacturer) { $primaryCpu.Manufacturer.Trim() } else { "Desconocido" }
-            NucleosFisicos = $cores
-            HilosLogicos   = $logical
-            FrecuenciaBase = "$clockGhz GHz ($clockMhz MHz)"
-            EstadoLectura  = "OK"
-            MensajeError   = $null
+            Modelo           = if ($primaryCpu.Name) { $primaryCpu.Name.Trim() } else { "Desconocido" }
+            NucleosFisicos   = $cores
+            HilosLogicos     = $logical
+            FrecuenciaBase   = "$clockGhz GHz ($clockMhz MHz)"
+            FrecuenciaMaxima = "$maxGhz GHz ($maxMhz MHz)"
+            EstadoLectura    = "OK"
+            MensajeError     = $null
         }
     } catch {
         return [PSCustomObject]@{
-            Modelo         = "Error al consultar CPU"
-            Fabricante     = "N/A"
-            NucleosFisicos = 0
-            HilosLogicos   = 0
-            FrecuenciaBase = "N/A"
-            EstadoLectura  = "ERROR"
-            MensajeError   = $_.Exception.Message
+            Modelo           = "Error al consultar CPU"
+            NucleosFisicos   = 0
+            HilosLogicos     = 0
+            FrecuenciaBase   = "N/A"
+            FrecuenciaMaxima = "N/A"
+            EstadoLectura    = "ERROR"
+            MensajeError     = $_.Exception.Message
         }
     }
 }
@@ -56,11 +67,11 @@ function Get-LaptopProcessorInfo {
 function Get-LaptopMemoryInfo {
     <#
     .SYNOPSIS
-        Obtiene detalles de los mÃ³dulos y bancos de memoria RAM.
+        Obtiene detalles de los módulos y bancos de memoria RAM.
     .DESCRIPTION
-        Recopila capacidad total, slots totales/usados, velocidad mÃ¡xima y detalles por mÃ³dulo.
+        Recopila capacidad total, slots totales/usados, velocidad máxima y detalles por módulo.
     .OUTPUTS
-        [PSCustomObject] Objeto con la mÃ©trica de la memoria RAM.
+        [PSCustomObject] Objeto con la métrica de la memoria RAM.
     #>
     [CmdletBinding()]
     param()
@@ -147,11 +158,11 @@ function Get-LaptopMemoryInfo {
 function Get-LaptopMotherboardInfo {
     <#
     .SYNOPSIS
-        Obtiene informaciÃ³n de la tarjeta madre / placa base.
+        Obtiene información de la tarjeta madre / placa base.
     .DESCRIPTION
-        Consulta Win32_BaseBoard para obtener fabricante, modelo del producto y nÃºmero de serie.
+        Consulta Win32_BaseBoard para obtener fabricante, modelo del producto y número de serie.
     .OUTPUTS
-        [PSCustomObject] Objeto con la informaciÃ³n de la placa base.
+        [PSCustomObject] Objeto con la información de la placa base.
     #>
     [CmdletBinding()]
     param()
@@ -181,7 +192,7 @@ function Get-LaptopMotherboardInfo {
 function Get-LaptopHardwareInfo {
     <#
     .SYNOPSIS
-        Consolida la informaciÃ³n de CPU, Memoria RAM y Placa Base.
+        Consolida la información de CPU, Memoria RAM y Placa Base.
     .OUTPUTS
         [PSCustomObject] Objeto maestro con el resumen de hardware.
     #>

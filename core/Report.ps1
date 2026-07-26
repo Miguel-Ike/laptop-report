@@ -2,7 +2,7 @@
 .SYNOPSIS
     Modulo exclusivo para la generacion, formateo y escritura del informe tecnico en archivo TXT.
 .DESCRIPTION
-    Laptop-Report v1.0 - Generador de Informe TXT.
+    Laptop-Report - Generador de Informe TXT.
     Este archivo es el UNICO componente autorizado en el proyecto para construir la representacion
     de texto e interactuar con el sistema de archivos para guardar el informe tecnico final.
 .NOTES
@@ -67,11 +67,11 @@ function Export-LaptopReportTxt {
 
         # Encabezado Principal
         $lines.Add("================================================================================")
-        $lines.Add("                     LAPTOP-REPORT v1.0 - INFORME TECNICO DE AUDITORIA          ")
+        $lines.Add("                     LAPTOP-REPORT - INFORME TECNICO DE AUDITORIA               ")
         $lines.Add("================================================================================")
         $lines.Add("Fecha de Generacion : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
         $lines.Add("Equipo Auditado     : $($AuditData.Sistema.NombreEquipo)")
-        $lines.Add("Herramienta         : Laptop-Report v1.0 (Ejecucion Portatil USB)")
+        $lines.Add("Herramienta         : Laptop-Report (Ejecucion Portatil USB)")
         $lines.Add("================================================================================")
         $lines.Add("")
 
@@ -84,16 +84,10 @@ function Export-LaptopReportTxt {
         $lines.Add((Format-KeyValue "Nombre de Equipo" $sys.NombreEquipo))
         $lines.Add((Format-KeyValue "Fabricante" $sys.Fabricante))
         $lines.Add((Format-KeyValue "Modelo" $sys.Modelo))
-        $lines.Add((Format-KeyValue "Numero de Serie" $sys.NumeroSerie))
-        $lines.Add((Format-KeyValue "UUID del Sistema" $sys.UUID))
         $lines.Add((Format-KeyValue "Tipo de Chasis" $sys.TipoChasis))
-        $lines.Add((Format-KeyValue "Version de BIOS" "$($sys.VersionBIOS) (Fecha: $($sys.FechaBIOS))"))
         $lines.Add((Format-KeyValue "Modo de Arranque" $sys.ModoBIOS))
         $lines.Add((Format-KeyValue "Sistema Operativo" $sys.SistemaOperativo))
         $lines.Add((Format-KeyValue "Arquitectura" $sys.Arquitectura))
-        $lines.Add((Format-KeyValue "Version de SO" $sys.VersionOS))
-        $lines.Add((Format-KeyValue "Fecha de Instalacion" $sys.FechaInstalacion))
-        $lines.Add((Format-KeyValue "Tiempo de Actividad" $sys.TiempoActividad))
         $lines.Add("")
 
         # ----------------------------------------------------------------------
@@ -107,10 +101,10 @@ function Export-LaptopReportTxt {
         $cpu = $hw.Procesador
         $lines.Add("PROCESADOR (CPU):")
         $lines.Add((Format-KeyValue "Modelo" $cpu.Modelo))
-        $lines.Add((Format-KeyValue "Fabricante" $cpu.Fabricante))
         $lines.Add((Format-KeyValue "Nucleos Fisicos" "$($cpu.NucleosFisicos)"))
         $lines.Add((Format-KeyValue "Hilos Logicos" "$($cpu.HilosLogicos)"))
         $lines.Add((Format-KeyValue "Frecuencia Base" $cpu.FrecuenciaBase))
+        $lines.Add((Format-KeyValue "Frecuencia Maxima" $cpu.FrecuenciaMaxima))
         $lines.Add("")
 
         # RAM
@@ -119,7 +113,7 @@ function Export-LaptopReportTxt {
         $lines.Add((Format-KeyValue "Memoria Total" "$($ram.MemoriaTotalGB) GB"))
         $lines.Add((Format-KeyValue "Slots Utilizados" "$($ram.SlotsOcupados) de $($ram.SlotsTotales)"))
         $lines.Add((Format-KeyValue "Velocidad Maxima" $ram.VelocidadMHz))
-        $lines.Add((Format-KeyValue "Formato Predominante" $ram.FormFactor))
+        $lines.Add((Format-KeyValue "Formato" $ram.FormFactor))
         if ($ram.Modulos -and $ram.Modulos.Count -gt 0) {
             $lines.Add("  Modulos Instalados:")
             foreach ($mod in $ram.Modulos) {
@@ -172,12 +166,12 @@ function Export-LaptopReportTxt {
         $lines.Add("TARJETA GRAFICA:")
         $lines.Add((Format-KeyValue "Modelo" $gpu.Nombre))
         $lines.Add((Format-KeyValue "Memoria VRAM" $gpu.VRAM))
-        $lines.Add((Format-KeyValue "Version de Driver" "$($gpu.VersionControlador) (Fecha: $($gpu.FechaControlador))"))
         $lines.Add("")
 
         $screen = $gfx.PantallaPrincipal
         $lines.Add("PANTALLA PRINCIPAL:")
         $lines.Add((Format-KeyValue "Resolucion Actual" $screen.ResolucionActual))
+        $lines.Add((Format-KeyValue "Frecuencia" $screen.Frecuencia))
         $lines.Add((Format-KeyValue "Tamano Fisico" $screen.TamanoPulgadas))
         $lines.Add("")
 
@@ -213,9 +207,6 @@ function Export-LaptopReportTxt {
         if ($wifi.Presente) {
             $lines.Add((Format-KeyValue "Adaptador Wi-Fi" $wifi.NombreAdaptador))
             $lines.Add((Format-KeyValue "Estandar / Protocolo" $wifi.TipoWiFi))
-            $lines.Add((Format-KeyValue "Direccion MAC" $wifi.DireccionMAC))
-            $lines.Add((Format-KeyValue "Estado de Conexion" $wifi.EstadoConexion))
-            $lines.Add((Format-KeyValue "Direccion IP IPv4" $wifi.DireccionIP))
         } else {
             $lines.Add((Format-KeyValue "Estado Wi-Fi" "No detectado / No disponible"))
         }
@@ -233,28 +224,20 @@ function Export-LaptopReportTxt {
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 7. SEGURIDAD (TPM)
+        # 7. SEGURIDAD (MODULO TPM)
         # ----------------------------------------------------------------------
         $sec = $AuditData.Seguridad
         $lines.Add("7. SEGURIDAD (MODULO TPM)")
         $lines.Add("--------------------------------------------------------------------------------")
         $tpmPresStr = if ($sec.TPMPresente) { "Si" } else { "No" }
-        $tpmHabStr  = if ($sec.Habilitado) { "Si" } else { "No" }
-        $tpmActStr  = if ($sec.Activado) { "Si" } else { "No" }
-        $tpmRdyStr  = if ($sec.ListoParaUso) { "Listo para uso" } else { "No listo / Deshabilitado" }
 
         $lines.Add((Format-KeyValue "Modulo TPM Presente" $tpmPresStr))
         $lines.Add((Format-KeyValue "Version de TPM" $sec.VersionTPM))
-        $lines.Add((Format-KeyValue "Especificacion Exacta" $sec.VersionEspecifica))
-        $lines.Add((Format-KeyValue "Chip Habilitado" $tpmHabStr))
-        $lines.Add((Format-KeyValue "Chip Activado" $tpmActStr))
-        $lines.Add((Format-KeyValue "Estado de Preparacion" $tpmRdyStr))
-        $lines.Add((Format-KeyValue "Version del Fabricante" $sec.VersionFabricante))
         $lines.Add("")
 
         # Pie de Informe
         $lines.Add("================================================================================")
-        $lines.Add("               FIN DEL INFORME TECNICO DE AUDITORIA - LAPTOP-REPORT v1.0         ")
+        $lines.Add("               FIN DEL INFORME TECNICO DE AUDITORIA - LAPTOP-REPORT             ")
         $lines.Add("================================================================================")
 
         # Escribir a disco en codificación UTF-8 con BOM para compatibilidad limpia en Notepad

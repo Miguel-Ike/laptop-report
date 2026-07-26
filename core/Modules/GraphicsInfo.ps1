@@ -1,10 +1,10 @@
-﻿<#
+<#
 .SYNOPSIS
     Modulo para recopilar informacion de la tarjeta grafica principal y detalles de la pantalla integrada/principal.
 .DESCRIPTION
-    Laptop-Report v1.0 - Modulo Grafico.
-    Obtiene la GPU principal, VRAM, version de driver, resolucion actual de pantalla
-    y dimensiones fisicas/pulgadas de la pantalla principal a traves de Win32_VideoController y root\wmi.
+    Laptop-Report - Modulo Grafico.
+    Obtiene la GPU principal, VRAM, resolucion actual de pantalla, frecuencia de refresco
+    y tamano fisico en pulgadas a traves de Win32_VideoController y root\wmi.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -12,10 +12,10 @@
 function Get-LaptopGraphicsInfo {
     <#
     .SYNOPSIS
-        Obtiene detalles de la GPU y de la resolucion y tamano fisico de la pantalla principal.
+        Obtiene detalles de la GPU y de la resolucion, frecuencia y tamano fisico en pulgadas de la pantalla principal.
     .DESCRIPTION
-        Consulta Win32_VideoController para la tarjeta grafica y resolucion, y root\wmi para
-        las dimensiones fisicas en centimetros y tamano diagonal en pulgadas.
+        Consulta Win32_VideoController para la tarjeta grafica y resolucion/frecuencia, y root\wmi para
+        el tamano diagonal en pulgadas.
     .OUTPUTS
         [PSCustomObject] Objeto con tarjeta grafica y pantalla principal.
     .EXAMPLE
@@ -36,24 +36,25 @@ function Get-LaptopGraphicsInfo {
         $vramStr = if ($vramGB -ge 1) { "$vramGB GB ($vramMB MB)" } elseif ($vramMB -gt 0) { "$vramMB MB" } else { "Compartida / Dinamica" }
 
         $gpuObj = [PSCustomObject]@{
-            Nombre             = if ($primaryGpu.Name) { $primaryGpu.Name.Trim() } else { "Desconocido" }
-            VRAM               = $vramStr
-            VersionControlador = if ($primaryGpu.DriverVersion) { $primaryGpu.DriverVersion.Trim() } else { "N/A" }
-            FechaControlador   = if ($primaryGpu.DriverDate) { $primaryGpu.DriverDate.ToString("yyyy-MM-dd") } else { "N/A" }
+            Nombre = if ($primaryGpu.Name) { $primaryGpu.Name.Trim() } else { "Desconocido" }
+            VRAM   = $vramStr
         }
 
-        # 2. Resolucion de Pantalla Principal
+        # 2. Resolucion y Frecuencia de Pantalla Principal
         $resolutionStr = "No disponible"
+        $refreshStr = "No disponible"
+
         if ($primaryGpu.CurrentHorizontalResolution -and $primaryGpu.CurrentVerticalResolution) {
-            $refresh = if ($primaryGpu.CurrentRefreshRate) { " @ $($primaryGpu.CurrentRefreshRate)Hz" } else { "" }
-            $resolutionStr = "$($primaryGpu.CurrentHorizontalResolution) x $($primaryGpu.CurrentVerticalResolution)$refresh"
-        } elseif ($primaryGpu.VideoModeDescription) {
-            $resolutionStr = $primaryGpu.VideoModeDescription.Trim()
+            $resolutionStr = "$($primaryGpu.CurrentHorizontalResolution) x $($primaryGpu.CurrentVerticalResolution)"
+        } elseif ($primaryGpu.VideoModeDescription -match "(\d+\s*x\s*\d+)") {
+            $resolutionStr = $Matches[1]
         }
 
-        # 3. Tamano Fisico de la Pantalla Principal (via WmiMonitorBasicDisplayParams)
-        $anchoCm = 0
-        $altoCm = 0
+        if ($primaryGpu.CurrentRefreshRate) {
+            $refreshStr = "$($primaryGpu.CurrentRefreshRate) Hz"
+        }
+
+        # 3. Tamano Fisico en Pulgadas (via WmiMonitorBasicDisplayParams)
         $pulgadasStr = "No disponible"
 
         try {
@@ -68,8 +69,8 @@ function Get-LaptopGraphicsInfo {
                     
                     # Diagonal en pulgadas = Sqrt(w^2 + h^2) / 2.54
                     $diagCm = [math]::Sqrt([math]::Pow($anchoCm, 2) + [math]::Pow($altoCm, 2))
-                    $diagInches = [math]::Round($diagCm / 2.54, 1)
-                    $pulgadasStr = "$diagInches pulgadas ($anchoCm cm x $altoCm cm)"
+                    $diagInches = [math]::Round($diagCm / 2.54, 0)
+                    $pulgadasStr = "$diagInches pulgadas"
                 }
             }
         } catch {
@@ -78,9 +79,8 @@ function Get-LaptopGraphicsInfo {
 
         $screenObj = [PSCustomObject]@{
             ResolucionActual = $resolutionStr
+            Frecuencia       = $refreshStr
             TamanoPulgadas   = $pulgadasStr
-            AnchoCm          = if ($anchoCm -gt 0) { $anchoCm } else { "N/A" }
-            AltoCm           = if ($altoCm -gt 0) { $altoCm } else { "N/A" }
         }
 
         return [PSCustomObject]@{
@@ -91,8 +91,8 @@ function Get-LaptopGraphicsInfo {
         }
     } catch {
         return [PSCustomObject]@{
-            TarjetaGrafica    = [PSCustomObject]@{ Nombre = "N/A"; VRAM = "N/A"; VersionControlador = "N/A" }
-            PantallaPrincipal = [PSCustomObject]@{ ResolucionActual = "N/A"; TamanoPulgadas = "N/A" }
+            TarjetaGrafica    = [PSCustomObject]@{ Nombre = "N/A"; VRAM = "N/A" }
+            PantallaPrincipal = [PSCustomObject]@{ ResolucionActual = "N/A"; Frecuencia = "N/A"; TamanoPulgadas = "N/A" }
             EstadoLectura     = "ERROR"
             MensajeError      = $_.Exception.Message
         }
