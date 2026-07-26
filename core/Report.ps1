@@ -4,7 +4,8 @@
 .DESCRIPTION
     Laptop-Report - Generador de Informes TXT.
     Este archivo es el UNICO componente autorizado en el proyecto para construir la representacion
-    de texto e interactuar con el sistema de archivos para guardar el informe detallado y el resumen ejecutivo.
+    de texto e interactuar con el sistema de archivos para guardar el informe detallado (report_detallado_...)
+    y el resumen ejecutivo (report_resumen_...).
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -48,8 +49,8 @@ function Export-LaptopReportTxt {
             }
             $cleanCompName = ($AuditData.Sistema.NombreEquipo -replace '[\\/:*?"<>|]', '_').Trim()
             $timeStamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
-            $fileName = "Report_${cleanCompName}_${timeStamp}.txt"
-            $summaryFileName = "Report_${cleanCompName}_${timeStamp}_Resumen.txt"
+            $fileName = "report_detallado_${cleanCompName}_${timeStamp}.txt"
+            $summaryFileName = "report_resumen_${cleanCompName}_${timeStamp}.txt"
             $OutputPath = Join-Path -Path $reportsFolder -ChildPath $fileName
             $SummaryPath = Join-Path -Path $reportsFolder -ChildPath $summaryFileName
         } else {
@@ -59,7 +60,7 @@ function Export-LaptopReportTxt {
             }
             $baseNameWithoutExt = [System.IO.Path]::GetFileNameWithoutExtension($OutputPath)
             $ext = [System.IO.Path]::GetExtension($OutputPath)
-            $SummaryPath = Join-Path -Path $parentDir -ChildPath ("${baseNameWithoutExt}_Resumen${ext}")
+            $SummaryPath = Join-Path -Path $parentDir -ChildPath ("report_resumen_${baseNameWithoutExt}${ext}")
         }
 
         # Helper para formatear claves y valores alineados
@@ -272,31 +273,44 @@ function Export-LaptopReportTxt {
         $fileInfo = Get-Item -Path $OutputPath
 
         # ----------------------------------------------------------------------
-        # GENERAR INFORME RESUMEN (RESUMEN EJECUTIVO TXT)
+        # GENERAR INFORME RESUMEN (report_resumen_...)
         # ----------------------------------------------------------------------
         $summaryLines = [System.Collections.Generic.List[string]]::new()
 
-        # Construir almacenamiento resumido (e.g. 476.94 GB SSD)
+        # Construir almacenamiento resumido (e.g. 476.94 GB SSD (NVMe))
         $storageStr = "N/A"
         if ($st.DiscosFisicos -and $st.DiscosFisicos.Count -gt 0) {
             $diskSummaryList = @()
             foreach ($d in $st.DiscosFisicos) {
-                $diskSummaryList += "$($d.CapacidadGB) GB $($d.TipoMedia)"
+                $typeLabel = $d.TipoMedia
+                if ($d.BusType -and $d.BusType -ne "N/A" -and $d.TipoMedia -notmatch [regex]::Escape($d.BusType)) {
+                    $typeLabel = "$($d.TipoMedia) ($($d.BusType))"
+                }
+                $diskSummaryList += "$($d.CapacidadGB) GB $typeLabel"
             }
             $storageStr = $diskSummaryList -join " | "
         }
 
-        $summaryLines.Add("================================================================================")
-        $summaryLines.Add("                    LAPTOP-REPORT - RESUMEN DE AUDITOR${IAccCaps}A                         ")
-        $summaryLines.Add("================================================================================")
-        $summaryLines.Add((Format-KeyValue "Equipo" "$($sys.Fabricante) $($sys.Modelo) $($screen.TamanoPulgadas)"))
-        $summaryLines.Add((Format-KeyValue "Procesador" $cpu.Modelo))
-        $summaryLines.Add((Format-KeyValue "Memoria RAM" "$($ram.MemoriaTotalGB) GB RAM"))
-        $summaryLines.Add((Format-KeyValue "Almacenamiento" $storageStr))
-        $summaryLines.Add((Format-KeyValue "Resoluci${oAcc}n" $screen.ResolucionActual))
-        $summaryLines.Add((Format-KeyValue "Teclado Retroiluminado" $kbd.Retroiluminado))
-        $summaryLines.Add((Format-KeyValue "Salud de Bater${iAcc}a" $bat.PorcentajeSalud))
-        $summaryLines.Add("================================================================================")
+        # 1. Fabricante Modelo Tamaño Físico
+        $summaryLines.Add("$($sys.Fabricante) $($sys.Modelo) $($screen.TamanoPulgadas)")
+
+        # 2. Modelo Procesador
+        $summaryLines.Add($cpu.Modelo)
+
+        # 3. X GB RAM
+        $summaryLines.Add("$($ram.MemoriaTotalGB) GB RAM")
+
+        # 4. X GB SSD (NVMe)
+        $summaryLines.Add($storageStr)
+
+        # 5. M x N Resolución
+        $summaryLines.Add("$($screen.ResolucionActual) Resoluci${oAcc}n")
+
+        # 6. Teclado Retroiluminado
+        $summaryLines.Add("$($kbd.Retroiluminado)  Teclado Retroiluminado  ")
+
+        # 7. Porcentaje de Salud de Batería
+        $summaryLines.Add("$($bat.PorcentajeSalud)  Salud de Bater${iAcc}a")
 
         # Escribir informe resumen a disco en UTF-8 con BOM
         [System.IO.File]::WriteAllLines($SummaryPath, $summaryLines, $utf8WithBom)
