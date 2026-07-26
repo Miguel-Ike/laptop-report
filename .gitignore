@@ -1,0 +1,8 @@
+# Ignorar informes generados dinámicamente por la herramienta
+Reports/
+*.txt
+
+# Archivos temporales de editor / SO
+.DS_Store
+Thumbs.db
+*.tmp
