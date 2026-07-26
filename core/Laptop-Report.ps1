@@ -1,24 +1,24 @@
-﻿<#
+<#
 .SYNOPSIS
-    Laptop-Report v1.0 - Herramienta Profesional de InspecciÃ³n TÃ©cnica de Laptops.
+    Laptop-Report v1.0 - Herramienta Profesional de Inspeccion Tecnica de Laptops.
 .DESCRIPTION
     Script principal de entrada y orquestador del proyecto Laptop-Report v1.0.
-    Ejecutable directamente desde una memoria USB sin instalaciÃ³n de software adicional.
-    Recopila informaciÃ³n mediante mÃ³dulos PowerShell independientes y genera automÃ¡ticamente
-    un informe tÃ©cnico profesional en formato TXT estructurado.
+    Ejecutable directamente desde una memoria USB sin instalacion de software adicional.
+    Recopila informacion mediante modulos PowerShell independientes y genera automaticamente
+    un informe tecnico profesional detallado y un resumen ejecutivo en formato TXT estructurado.
 
 .PARAMETER OutputPath
-    Ruta de destino opcional donde se guardarÃ¡ el informe TXT.
-    Si no se especifica, se guardarÃ¡ en la carpeta 'Reports' del directorio raÃ­z.
+    Ruta de destino opcional donde se guardara el informe TXT.
+    Si no se especifica, se guardara en la carpeta 'Reports' del directorio raiz.
 
 .PARAMETER ShowReport
-    Abre automÃ¡ticamente el informe TXT generado con el visor predeterminado. (Por defecto: Activo)
+    Abre automaticamente el informe TXT generado con el visor predeterminado. (Por defecto: Activo)
 
 .PARAMETER Quiet
     Si se especifica, omite las salidas visuales de progreso en consola.
 
 .NOTES
-    VersiÃ³n: 1.0
+    Version: 1.0
     Requisitos: PowerShell 5.1+ (Windows 10 / Windows 11)
     Autor: Antigravity AI & Team
 #>
@@ -35,11 +35,11 @@ param(
     [switch]$Quiet
 )
 
-# Configurar preferencia de error y codificaciÃ³n
+# Configurar preferencia de error y codificación
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# Determinar directorio raÃ­z del script (soporte para memoria USB)
+# Determinar directorio raíz del script (soporte para memoria USB)
 $scriptDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($scriptDir)) {
     $scriptDir = (Get-Location).Path
@@ -105,7 +105,7 @@ function Load-Modules {
     }
 }
 
-# --- EJECUCIÃ“N PRINCIPAL ---
+# --- EJECUCIÓN PRINCIPAL ---
 try {
     Show-Header
     
@@ -134,12 +134,12 @@ try {
     $stData = Get-LaptopStorageInfo
     if (-not $Quiet) { Write-Host " [OK]" -ForegroundColor Green }
 
-    # 4. GrÃ¡ficos
+    # 4. Gráficos
     if (-not $Quiet) { Write-Host " -> Analizando GPU y resolucion/pantalla..." -NoNewline -ForegroundColor Gray }
     $gfxData = Get-LaptopGraphicsInfo
     if (-not $Quiet) { Write-Host " [OK]" -ForegroundColor Green }
 
-    # 5. BaterÃ­a
+    # 5. Batería
     if (-not $Quiet) { Write-Host " -> Verificando estado y desgaste de bateria..." -NoNewline -ForegroundColor Gray }
     $batData = Get-LaptopBatteryInfo
     if (-not $Quiet) { Write-Host " [OK]" -ForegroundColor Green }
@@ -154,7 +154,7 @@ try {
     $secData = Get-LaptopSecurityInfo
     if (-not $Quiet) { Write-Host " [OK]" -ForegroundColor Green }
 
-    # Consolidar Objeto Maestro de AuditorÃ­a
+    # Consolidar Objeto Maestro de Auditoría
     $AuditData = [PSCustomObject]@{
         FechaAuditoria = Get-Date
         Herramienta    = "Laptop-Report v1.0"
@@ -169,17 +169,18 @@ try {
 
     if (-not $Quiet) { Write-Host "" }
     if (-not $Quiet) {
-        Write-Host "[3/3] Generando informe tecnico TXT..." -ForegroundColor Cyan
+        Write-Host "[3/3] Generando informes tecnicos TXT (Detallado y Resumen)..." -ForegroundColor Cyan
     }
 
-    # Invocar al Ãºnico mÃ³dulo encargado de escribir el TXT
+    # Invocar al único módulo encargado de escribir los archivos TXT
     $reportResult = Export-LaptopReportTxt -AuditData $AuditData -OutputPath $OutputPath
 
     if ($reportResult.Exito) {
         if (-not $Quiet) {
-            Write-Host " [OK] Informe generado exitosamente en:" -ForegroundColor Green
+            Write-Host " [OK] Informe detallado generado en:" -ForegroundColor Green
             Write-Host "      $($reportResult.RutaArchivo)" -ForegroundColor Yellow
-            Write-Host "      Total lineas: $($reportResult.TotalLineas) | Tamano: $([math]::Round($reportResult.TamanoBytes / 1KB, 2)) KB" -ForegroundColor Gray
+            Write-Host " [OK] Informe resumen generado en:" -ForegroundColor Green
+            Write-Host "      $($reportResult.RutaResumen)" -ForegroundColor Yellow
             Write-Host ""
             Write-Host "================================================================================" -ForegroundColor Cyan
             Write-Host "                  AUDITORIA COMPLETADA DE FORMA SATISFACTORIA                  " -ForegroundColor Green
@@ -187,14 +188,17 @@ try {
             Write-Host ""
         }
 
-        # Abrir reporte automÃ¡ticamente
+        # Abrir reporte automáticamente
         if ($ShowReport) {
             $reportFile = $reportResult.RutaArchivo
             if (-not $Quiet) {
-                Write-Host " -> Abriendo el informe en el Bloc de Notas..." -ForegroundColor Green
+                Write-Host " -> Abriendo los informes en el Bloc de Notas..." -ForegroundColor Green
             }
             try {
                 Start-Process -FilePath "notepad.exe" -ArgumentList "`"$reportFile`""
+                if ($reportResult.RutaResumen -and (Test-Path -Path $reportResult.RutaResumen)) {
+                    Start-Process -FilePath "notepad.exe" -ArgumentList "`"$($reportResult.RutaResumen)`""
+                }
             } catch {
                 Invoke-Item -Path $reportFile
             }
@@ -204,7 +208,7 @@ try {
         return $reportResult
     } else {
         $errMsg = $reportResult.MensajeError
-        Write-Error " [!] Error al exportar el informe TXT: $errMsg"
+        Write-Error " [!] Error al exportar los informes TXT: $errMsg"
         return $reportResult
     }
 
