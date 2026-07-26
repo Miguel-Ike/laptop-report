@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Modulo para recopilar informacion de hardware principal: Procesador (CPU), Memoria (RAM) y Placa Base.
+    Modulo para recopilar informacion de hardware principal: Procesador (CPU), Memoria (RAM), Placa Base y Teclado.
 .DESCRIPTION
     Laptop-Report - Modulo de Hardware Principal.
-    Obtiene metricas detalladas de Win32_Processor, Win32_PhysicalMemory, Win32_PhysicalMemoryArray
-    y Win32_BaseBoard en objetos estructurados.
+    Obtiene metricas detalladas de Win32_Processor, Win32_PhysicalMemory, Win32_PhysicalMemoryArray,
+    Win32_BaseBoard y Win32_Keyboard en objetos estructurados.
 .NOTES
     Compatible con PowerShell 5.1+ en Windows 10 y Windows 11.
 #>
@@ -172,19 +172,110 @@ function Get-LaptopMotherboardInfo {
         $primaryBoard = $board[0]
 
         return [PSCustomObject]@{
-            Fabricante  = if ($primaryBoard.Manufacturer) { $primaryBoard.Manufacturer.Trim() } else { "N/A" }
-            Producto    = if ($primaryBoard.Product) { $primaryBoard.Product.Trim() } else { "N/A" }
-            NumeroSerie = if ($primaryBoard.SerialNumber) { $primaryBoard.SerialNumber.Trim() } else { "N/A" }
+            Fabricante    = if ($primaryBoard.Manufacturer) { $primaryBoard.Manufacturer.Trim() } else { "N/A" }
+            Producto      = if ($primaryBoard.Product) { $primaryBoard.Product.Trim() } else { "N/A" }
+            NumeroSerie   = if ($primaryBoard.SerialNumber) { $primaryBoard.SerialNumber.Trim() } else { "N/A" }
             EstadoLectura = "OK"
             MensajeError  = $null
         }
     } catch {
         return [PSCustomObject]@{
-            Fabricante  = "N/A"
-            Producto    = "N/A"
-            NumeroSerie = "N/A"
+            Fabricante    = "N/A"
+            Producto      = "N/A"
+            NumeroSerie   = "N/A"
             EstadoLectura = "ERROR"
             MensajeError  = $_.Exception.Message
+        }
+    }
+}
+
+function Get-LaptopKeyboardInfo {
+    <#
+    .SYNOPSIS
+        Obtiene informacion del teclado: idioma/distribución y presencia de retroiluminación.
+    .DESCRIPTION
+        Consulta Win32_Keyboard, registros de distribucion de teclado y WMI/PnP para detectar
+        si el teclado es Español o Inglés, la distribución exacta y si es retroiluminado.
+    .OUTPUTS
+        [PSCustomObject] Objeto con la información del teclado.
+    #>
+    [CmdletBinding()]
+    param()
+
+    try {
+        $layoutHex = "00000409"
+        $layoutName = "Desconocido"
+
+        try {
+            $keyboards = Get-CimInstance -ClassName Win32_Keyboard -ErrorAction SilentlyContinue
+            if ($keyboards) {
+                $primaryKbd = @($keyboards)[0]
+                if ($primaryKbd.Layout) {
+                    $layoutHex = $primaryKbd.Layout
+                }
+            }
+        } catch {}
+
+        # Mapeo de códigos de distribución comunes
+        $layoutMap = @{
+            "0000040A" = "Espanol (Espana / Tradicional)"
+            "0000080A" = "Espanol (Latinoamerica)"
+            "0001040A" = "Espanol (Variacion)"
+            "00000409" = "Ingles (Estados Unidos)"
+            "00010409" = "Ingles (Internacional)"
+            "00000809" = "Ingles (Reino Unido)"
+            "0000040C" = "Frances"
+            "00000407" = "Aleman"
+            "00000410" = "Italiano"
+            "00000416" = "Portugues (Brasil)"
+        }
+
+        if ($layoutMap.ContainsKey($layoutHex)) {
+            $layoutName = $layoutMap[$layoutHex]
+        } else {
+            try {
+                $cult = Get-Culture
+                if ($cult) { $layoutName = $cult.DisplayName }
+            } catch {
+                $layoutName = "Generico ($layoutHex)"
+            }
+        }
+
+        # Detectar Retroiluminación (Backlight)
+        $backlightStatus = "No se detecta"
+
+        try {
+            # WMI Lenovo Backlight
+            $lenovoBacklight = Get-CimInstance -Namespace "root\wmi" -ClassName "Lenovo_SetKeyboardBacklight" -ErrorAction SilentlyContinue
+            if ($lenovoBacklight) {
+                $backlightStatus = "Si"
+            }
+        } catch {}
+
+        if ($backlightStatus -eq "No se detecta") {
+            try {
+                # PnP Devices (Backlight)
+                $pnpKbd = Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object {
+                    $_.Name -match "Backlight|Retroilumin" -or $_.Description -match "Backlight|Retroilumin"
+                }
+                if ($pnpKbd) {
+                    $backlightStatus = "Si"
+                }
+            } catch {}
+        }
+
+        return [PSCustomObject]@{
+            IdiomaDistribucion = $layoutName
+            Retroiluminado     = $backlightStatus
+            EstadoLectura      = "OK"
+            MensajeError       = $null
+        }
+    } catch {
+        return [PSCustomObject]@{
+            IdiomaDistribucion = "N/A"
+            Retroiluminado     = "No se detecta"
+            EstadoLectura      = "ERROR"
+            MensajeError       = $_.Exception.Message
         }
     }
 }
@@ -192,7 +283,7 @@ function Get-LaptopMotherboardInfo {
 function Get-LaptopHardwareInfo {
     <#
     .SYNOPSIS
-        Consolida la información de CPU, Memoria RAM y Placa Base.
+        Consolida la información de CPU, Memoria RAM, Placa Base y Teclado.
     .OUTPUTS
         [PSCustomObject] Objeto maestro con el resumen de hardware.
     #>
@@ -203,18 +294,21 @@ function Get-LaptopHardwareInfo {
         $cpu = Get-LaptopProcessorInfo
         $ram = Get-LaptopMemoryInfo
         $board = Get-LaptopMotherboardInfo
+        $kbd = Get-LaptopKeyboardInfo
 
         return [PSCustomObject]@{
-            Procesador = $cpu
-            MemoriaRAM = $ram
-            PlacaBase  = $board
+            Procesador    = $cpu
+            MemoriaRAM    = $ram
+            PlacaBase     = $board
+            Teclado       = $kbd
             EstadoLectura = "OK"
         }
     } catch {
         return [PSCustomObject]@{
-            Procesador = $null
-            MemoriaRAM = $null
-            PlacaBase  = $null
+            Procesador    = $null
+            MemoriaRAM    = $null
+            PlacaBase     = $null
+            Teclado       = $null
             EstadoLectura = "ERROR"
             MensajeError  = $_.Exception.Message
         }
