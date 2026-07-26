@@ -76,7 +76,7 @@ function Export-LaptopReportTxt {
         $lines.Add("")
 
         # ----------------------------------------------------------------------
-        # 1. INFORMACION DEL SISTEMA (Campos relevantes solicitados)
+        # 1. INFORMACION DEL SISTEMA
         # ----------------------------------------------------------------------
         $sys = $AuditData.Sistema
         $lines.Add("1. INFORMACION DEL SISTEMA")
@@ -101,10 +101,10 @@ function Export-LaptopReportTxt {
         $cpu = $hw.Procesador
         $lines.Add("PROCESADOR (CPU):")
         $lines.Add((Format-KeyValue "Modelo" $cpu.Modelo))
-        $lines.Add((Format-KeyValue "Fabricante" $cpu.Fabricante))
         $lines.Add((Format-KeyValue "Nucleos Fisicos" "$($cpu.NucleosFisicos)"))
         $lines.Add((Format-KeyValue "Hilos Logicos" "$($cpu.HilosLogicos)"))
         $lines.Add((Format-KeyValue "Frecuencia Base" $cpu.FrecuenciaBase))
+        $lines.Add((Format-KeyValue "Frecuencia Maxima" $cpu.FrecuenciaMaxima))
         $lines.Add("")
 
         # RAM
@@ -113,7 +113,7 @@ function Export-LaptopReportTxt {
         $lines.Add((Format-KeyValue "Memoria Total" "$($ram.MemoriaTotalGB) GB"))
         $lines.Add((Format-KeyValue "Slots Utilizados" "$($ram.SlotsOcupados) de $($ram.SlotsTotales)"))
         $lines.Add((Format-KeyValue "Velocidad Maxima" $ram.VelocidadMHz))
-        $lines.Add((Format-KeyValue "Formato Predominante" $ram.FormFactor))
+        $lines.Add((Format-KeyValue "Formato" $ram.FormFactor))
         if ($ram.Modulos -and $ram.Modulos.Count -gt 0) {
             $lines.Add("  Modulos Instalados:")
             foreach ($mod in $ram.Modulos) {
